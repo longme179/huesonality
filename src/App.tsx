@@ -9,6 +9,7 @@ import { EVT_REQUIRED_COUNT, StageCEvtCards } from './components/stages/StageCEv
 import { synthesizePersonalColor } from './engine/colorSynthesizer';
 import { decodeShareHash } from './engine/shareCodec';
 import type { EvtCardId, OuAxesInput, TipiAnswerTuple } from './engine/types';
+import { pickRandomBackdrop } from './data/backdropGallery';
 
 type FlowStep = 'landing' | 'stageA' | 'stageB' | 'stageC' | 'result';
 
@@ -44,6 +45,7 @@ export function App() {
     initialShared ? centerRippleOrigin() : null,
   );
   const [revealing, setRevealing] = useState<boolean>(Boolean(initialShared));
+  const [backdropUrl, setBackdropUrl] = useState<string>(() => pickRandomBackdrop());
 
   // React to pasted #c1... links while already on the page
   useEffect(() => {
@@ -54,6 +56,7 @@ export function App() {
       setOu(decoded.ou);
       setEvtCards([...decoded.evtCards]);
       setIsSharedView(true);
+      setBackdropUrl((prev) => pickRandomBackdrop(prev));
       setRevealOrigin(centerRippleOrigin());
       setRevealing(true);
       setStep('result');
@@ -96,6 +99,7 @@ export function App() {
 
   const handleRevealResult = useCallback((origin: RippleOrigin) => {
     setIsSharedView(false);
+    setBackdropUrl((prev) => pickRandomBackdrop(prev));
     setRevealOrigin(origin);
     setRevealing(true);
     setStep('result');
@@ -145,6 +149,7 @@ export function App() {
     <div className="app-root" style={themeStyle}>
       {step === 'result' && result && (
         <WaterArtBackdrop
+          artworkUrl={backdropUrl}
           tokens={result.cssTokens}
           origin={revealOrigin}
           revealing={revealing}

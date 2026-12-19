@@ -55,7 +55,7 @@ export function ResultPosterView({
   };
 
   return (
-    <article className="sk-stack sk-stack--lg" aria-label="Tờ Poster Khoa Học Cá Nhân">
+    <article className="sk-stack sk-stack--lg" aria-label="Kết quả Huesonality">
       {isSharedView && (
         <SketchCard variant="subtle" seed="shared-banner">
           <div className="sk-shared-banner">
@@ -72,7 +72,7 @@ export function ResultPosterView({
       {/* 1. Hero Header & Core Swatch */}
       <header className="sk-result-head sk-poster-block">
         <span className="sk-landing__eyebrow sk-accent-text">
-          Tờ Poster Khoa Học Cá Nhân · <strong className="sk-brand-hue">Hue</strong>
+          <strong className="sk-brand-hue">Hue</strong>
           <span className="sk-brand-rest">sonality</span>
         </span>
         <h1 className="sk-result-head__title">

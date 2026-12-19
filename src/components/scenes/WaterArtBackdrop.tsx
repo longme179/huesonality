@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import sumiePanoramaUrl from '../../assets/sumie-panorama.webp';
 import { PAPER_BG_HEX, hexToRgb01 } from '../../engine/oklch';
 import type { CssThemeTokens } from '../../engine/types';
 import type { RippleOrigin } from '../effects/ColorShockwave';
@@ -8,6 +7,7 @@ import { prefersReducedMotion } from '../sketch';
 export const WATER_RIPPLE_DURATION_MS = 2800;
 
 export interface WaterArtBackdropProps {
+  readonly artworkUrl: string;
   readonly tokens: CssThemeTokens;
   readonly origin: RippleOrigin | null;
   readonly revealing: boolean;
@@ -173,7 +173,13 @@ function buildLutStops(tokens: CssThemeTokens) {
 }
 
 /** Static SVG <feComponentTransfer> fallback reproducing the exact 6-stop single-Hue LUT. */
-function StaticSvgLutBackdrop({ tokens }: { readonly tokens: CssThemeTokens }) {
+function StaticSvgLutBackdrop({
+  artworkUrl,
+  tokens,
+}: {
+  readonly artworkUrl: string;
+  readonly tokens: CssThemeTokens;
+}) {
   const rawId = useId();
   const filterId = `huesonality-lut-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const stops = buildLutStops(tokens);
@@ -195,7 +201,7 @@ function StaticSvgLutBackdrop({ tokens }: { readonly tokens: CssThemeTokens }) {
         </defs>
       </svg>
       <img
-        src={sumiePanoramaUrl}
+        src={artworkUrl}
         alt=""
         className="water-art-backdrop__img"
         style={{ filter: `url(#${filterId})` }}
@@ -207,6 +213,7 @@ function StaticSvgLutBackdrop({ tokens }: { readonly tokens: CssThemeTokens }) {
 }
 
 export function WaterArtBackdrop({
+  artworkUrl,
   tokens,
   origin,
   revealing,
@@ -392,7 +399,7 @@ export function WaterArtBackdrop({
     img.onerror = () => {
       if (!disposed) setFallbackSvg(true);
     };
-    img.src = sumiePanoramaUrl;
+    img.src = artworkUrl;
 
     if (animateOnMount) {
       rafId = window.requestAnimationFrame(tick);
@@ -416,10 +423,10 @@ export function WaterArtBackdrop({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [fallbackSvg, tokens, origin]);
+  }, [fallbackSvg, artworkUrl, tokens, origin]);
 
   if (fallbackSvg) {
-    return <StaticSvgLutBackdrop tokens={tokens} />;
+    return <StaticSvgLutBackdrop artworkUrl={artworkUrl} tokens={tokens} />;
   }
 
   return <canvas ref={canvasRef} className="water-art-backdrop" aria-hidden="true" />;

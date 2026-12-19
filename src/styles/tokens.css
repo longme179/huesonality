@@ -1,0 +1,31 @@
+:root {
+  /* Base Sketchbook Palette (strictly monochrome until results reveal) */
+  --paper: #FDFDFB;
+  --paper-subtle: #F6F5F0;
+  --ink: #1B1B1F;
+  --ink-muted: #585862;
+  --pencil: #B8B8B8;
+  --pencil-soft: rgba(27, 27, 31, 0.08);
+
+  /* Dynamic Personal Color Accent — defaults to charcoal ink to avoid color bias during test */
+  --personal-color: #1B1B1F;
+  --personal-color-ink: #1B1B1F;
+  --personal-color-soft: rgba(27, 27, 31, 0.09);
+
+  /* Strict 6-stop single-Hue monochromatic scale for Result scenes & shockwave */
+  --tone-paper-wash: #FDFDFB;
+  --tone-mist: #EFEFEA;
+  --tone-light: #D2D2CC;
+  --tone-deep: #2C2C32;
+  --personal-color-dot: rgba(27, 27, 31, 0.085);
+
+  /* Typography (bundled locally via @fontsource for 0 external requests) */
+  --font-hand: 'Shantell Sans', cursive, sans-serif;
+  --font-body: 'Playpen Sans', cursive, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Layout & Motion */
+  --max-w: 780px;
+  --ease-ink: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-color-bleed: 650ms;
+}

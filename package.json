@@ -1,0 +1,30 @@
+{
+  "name": "chroma-self",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evidence-based Psychological Personal Color Web App — Sketchy Minimalism & Zero-Data Privacy",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource/playpen-sans": "^5.3.1",
+    "@fontsource/shantell-sans": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "rough-notation": "^0.5.1",
+    "roughjs": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "vitest": "^3.1.0"
+  }
+}

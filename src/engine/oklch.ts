@@ -3,10 +3,12 @@ import type { OklchColor } from './types';
 export const PAPER_BG_HEX = '#FDFDFB';
 
 export function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
 }
 
 export function normalizeHue(deg: number): number {
+  if (!Number.isFinite(deg)) return 0;
   const mod = deg % 360;
   return mod < 0 ? mod + 360 : mod;
 }
@@ -101,7 +103,8 @@ export function oklchToHex(color: OklchColor): string {
 }
 
 export function hexToRgb01(hex: string): readonly [number, number, number] {
-  const clean = hex.replace(/^#/, '');
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0, 0, 0];
   return [
     parseInt(clean.slice(0, 2), 16) / 255,
     parseInt(clean.slice(2, 4), 16) / 255,

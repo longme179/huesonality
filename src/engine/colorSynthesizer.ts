@@ -160,23 +160,25 @@ function calibrateCoreOklch(
       ? selectedCards.reduce((sum, c) => sum + (c.chromaBias ?? 0), 0) / selectedCards.length
       : 0;
 
-  let l = clamp(0.59 + 0.145 * brightness + avgLightBias, 0.43, 0.74);
+  // Wilms & Oberfeld (2018): On self-luminous displays, higher brightness + saturation jointly
+  // elevate physiological arousal (complementing Valdez & Mehrabian's 1994 Munsell paper model).
+  const luminousArousalLift = arousal > 0 && pleasure > 0 ? 0.03 * arousal * pleasure : 0;
+  let l = clamp(0.59 + 0.145 * brightness + avgLightBias + luminousArousalLift, 0.43, 0.74);
   let c = 0.128 + 0.052 * saturation + avgChromaBias;
 
-  // Wilms & Oberfeld (2018): Red hues inherently elicit higher physiological arousal at equal L/C.
+  // Wilms & Oberfeld (2018): Pure Red (~29° in OKLCH) elicits higher physiological arousal at equal L/C.
   // Dampen chroma gently when target arousal is not high so red doesn't feel harsh.
-  if (minAngleDiff(h, 20) < 32 && arousal < 0.35) {
+  if (minAngleDiff(h, 29) < 30 && arousal < 0.35) {
     const damp = 1 - 0.14 * ((0.35 - arousal) / 1.35);
     c *= damp;
   }
 
-  // Wilms & Oberfeld (2018): Blue hues achieve highest positive valence when adequately saturated.
-  if (minAngleDiff(h, 245) < 38 && pleasure > 0) {
+  // Wilms & Oberfeld (2018): Pure Blue (~260° in OKLCH) reaches highest positive valence when saturated.
+  if (minAngleDiff(h, 260) < 35 && pleasure > 0) {
     c += 0.018 * pleasure;
   }
 
-  // Wilms & Oberfeld (2018): High brightness + high saturation raises arousal jointly;
-  // soften excess chroma for distinctly calm/low-arousal profiles.
+  // Soften joint bright+vivid excess for distinctly calm/low-arousal profiles.
   if (arousal < -0.25 && l > 0.64 && c > 0.135) {
     c -= 0.016 * Math.abs(arousal);
   }
@@ -190,17 +192,25 @@ function calibrateCoreOklch(
 
 function buildContextColors(core: OklchColor): { focus: OklchColor; rest: OklchColor } {
   // Color-in-Context (Elliot & Maier, 2012):
-  // Focus shifts slightly cooler toward blue-teal clarity with deeper lightness & restrained chroma.
-  const hFocus = nudgeHueToward(core.h, 218, 14);
-  const lFocus = clamp(core.l - 0.085, 0.38, 0.58);
+  // Pure red impairs analytical focus via avoidance motivation; when core is near Red (~29° OKLCH),
+  // steer Focus away from pure red toward grounded warm ochre/earth + stronger chroma restraint
+  // instead of taking a short arc backward into crimson (11°).
+  const isNearRed = minAngleDiff(core.h, 29) < 45;
+  const hFocus = isNearRed ? normalizeHue(core.h + 24) : nudgeHueToward(core.h, 218, 14);
+  const lFocus = clamp(core.l - 0.09, 0.34, Math.min(0.58, core.l - 0.06));
   const maxCFocus = maxSrgbChroma(lFocus, hFocus) * 0.86;
-  const cFocus = clamp(core.c * 0.9, Math.min(0.068, maxCFocus), Math.min(0.155, maxCFocus));
+  const focusChromaFactor = isNearRed ? 0.72 : 0.9;
+  const cFocus = clamp(
+    core.c * focusChromaFactor,
+    Math.min(0.062, maxCFocus),
+    Math.min(0.15, maxCFocus),
+  );
 
-  // Rest increases lightness and reduces chroma (directly lowering Arousal = -0.31B + 0.60S while keeping Pleasure high).
+  // Rest increases lightness and reduces chroma (lowering Arousal while preserving high Pleasure).
   const hRest = nudgeHueToward(core.h, 165, 12);
-  const lRest = clamp(core.l + 0.135, 0.69, 0.82);
+  const lRest = clamp(core.l + 0.14, Math.max(0.66, core.l + 0.09), 0.84);
   const maxCRest = maxSrgbChroma(lRest, hRest) * 0.82;
-  const cRest = clamp(core.c * 0.56, Math.min(0.048, maxCRest), Math.min(0.098, maxCRest));
+  const cRest = clamp(core.c * 0.56, Math.min(0.046, maxCRest), Math.min(0.096, maxCRest));
 
   return {
     focus: clampOklchToSrgb({ l: lFocus, c: cFocus, h: hFocus }, 0.96),
@@ -240,16 +250,48 @@ function buildCitations(
   core: ColorSwatch,
 ): readonly CitationNote[] {
   const { bigFive, targetPad } = psychometric;
-  const traitEntries: Array<readonly [string, number]> = [
-    ['Cởi mở trải nghiệm', bigFive.openness],
-    ['Tận tâm & kỷ luật', bigFive.conscientiousness],
-    ['Hướng ngoại', bigFive.extraversion],
-    ['Đồng cảm & hòa đồng', bigFive.agreeableness],
-    ['Ổn định cảm xúc', bigFive.emotionalStability],
+  const traitEntries: Array<{
+    readonly name: string;
+    readonly value: number;
+    readonly highDesc: string;
+    readonly lowDesc: string;
+  }> = [
+    {
+      name: 'Cởi mở trải nghiệm',
+      value: bigFive.openness,
+      highDesc: 'nổi trội cao — giàu trí tưởng tượng & tò mò',
+      lowDesc: 'nghiêng về sự thực tế & ưa nề nếp quen thuộc',
+    },
+    {
+      name: 'Tận tâm & kỷ luật',
+      value: bigFive.conscientiousness,
+      highDesc: 'nổi trội cao — ngăn nắp & tự giác',
+      lowDesc: 'nghiêng về sự linh hoạt & ưa ngẫu hứng',
+    },
+    {
+      name: 'Hướng ngoại',
+      value: bigFive.extraversion,
+      highDesc: 'nổi trội cao — cởi mở & giàu năng lượng giao tiếp',
+      lowDesc: 'nghiêng về cực hướng nội, trầm lắng & kín đáo',
+    },
+    {
+      name: 'Đồng cảm & hòa đồng',
+      value: bigFive.agreeableness,
+      highDesc: 'nổi trội cao — ấm áp & dễ thấu cảm',
+      lowDesc: 'nghiêng về tư duy phản biện độc lập & thẳng thắn',
+    },
+    {
+      name: 'Ổn định cảm xúc',
+      value: bigFive.emotionalStability,
+      highDesc: 'nổi trội cao — bình tĩnh & vững vàng nội tâm',
+      lowDesc: 'nghiêng về độ nhạy cảm & giàu rung động cảm xúc',
+    },
   ];
-  const topTraitEntry = traitEntries.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-
-  const traitDir = topTraitEntry[1] >= 0 ? 'nổi trội cao' : 'nghiêng về cực trầm/kín đáo';
+  const topTrait = traitEntries.sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0];
+  const tipiInsight =
+    Math.abs(topTrait.value) < 0.15
+      ? `Cả 5 trục Big Five của bạn phân bố khá cân bằng quanh mức trung tính, định hình tọa độ cảm xúc nền P = ${targetPad.pleasure.toFixed(2)}, A = ${targetPad.arousal.toFixed(2)}, D = ${targetPad.dominance.toFixed(2)}.`
+      : `Điểm nổi bật nhất của bạn nằm ở trục ${topTrait.name} (${topTrait.value >= 0 ? topTrait.highDesc : topTrait.lowDesc}), định hình tọa độ cảm xúc nền P = ${targetPad.pleasure.toFixed(2)}, A = ${targetPad.arousal.toFixed(2)}, D = ${targetPad.dominance.toFixed(2)}.`;
   const cardLabels = selectedCards.map((c) => c.labelVi).join(', ');
 
   return [
@@ -257,7 +299,7 @@ function buildCitations(
       id: 'tipi-pad',
       study: 'Gosling, Rentfrow, & Swann (2003) • Mehrabian (1996)',
       roleVi: 'Khí chất Big Five → Tọa độ cảm xúc PAD',
-      insightVi: `Điểm nổi bật nhất của bạn nằm ở trục ${topTraitEntry[0]} (${traitDir}), định hình tọa độ cảm xúc nền P = ${targetPad.pleasure.toFixed(2)}, A = ${targetPad.arousal.toFixed(2)}, D = ${targetPad.dominance.toFixed(2)}.`,
+      insightVi: tipiInsight,
     },
     {
       id: 'valdez-mehrabian',

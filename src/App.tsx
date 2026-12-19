@@ -47,10 +47,18 @@ export function App() {
   const [revealing, setRevealing] = useState<boolean>(Boolean(initialShared));
   const [backdropUrl, setBackdropUrl] = useState<string>(() => pickRandomBackdrop());
 
-  // React to pasted #c1... links while already on the page
+  // React to pasted #c1... links and browser Back navigation clearing the hash
   useEffect(() => {
     const onHashChange = () => {
-      const decoded = decodeShareHash(window.location.hash);
+      const raw = window.location.hash.trim();
+      if (!raw || raw === '#') {
+        setIsSharedView(false);
+        setRevealing(false);
+        setRevealOrigin(null);
+        setStep('landing');
+        return;
+      }
+      const decoded = decodeShareHash(raw);
       if (!decoded) return;
       setTipi(decoded.tipi);
       setOu(decoded.ou);
@@ -65,9 +73,21 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Scroll back to top smoothly on stage transitions (instant on ripple reveal so clip-path aligns cleanly)
+  // Preload the next rolled local static WebP during Stage C so ripple reveal never pops in on slow networks
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: step === 'result' ? 'instant' : 'smooth' });
+    if (step !== 'stageC') return;
+    const preloader = new Image();
+    preloader.decoding = 'async';
+    preloader.src = backdropUrl;
+  }, [step, backdropUrl]);
+
+  // Scroll back to top smoothly on stage transitions (instant top-jump on ripple reveal, Safari-safe)
+  useEffect(() => {
+    if (step === 'result') {
+      window.scrollTo(0, 0);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [step]);
 
   const input = useMemo(() => ({ tipi, ou, evtCards }), [tipi, ou, evtCards]);
@@ -99,7 +119,7 @@ export function App() {
 
   const handleRevealResult = useCallback((origin: RippleOrigin) => {
     setIsSharedView(false);
-    setBackdropUrl((prev) => pickRandomBackdrop(prev));
+    // Keep the backdropUrl already preloaded during Stage C; roll fresh on next reset
     setRevealOrigin(origin);
     setRevealing(true);
     setStep('result');
@@ -116,6 +136,7 @@ export function App() {
     setIsSharedView(false);
     setRevealing(false);
     setRevealOrigin(null);
+    setBackdropUrl((prev) => pickRandomBackdrop(prev));
     setStep('landing');
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);

@@ -38,9 +38,11 @@ export function SketchAnnotation({
     let cancelled = false;
     let annotation: RoughAnnotation | null = null;
     let timer: number | undefined;
+    let resizeTimer: number | undefined;
 
-    const mountAnnotation = () => {
+    const mountAnnotation = (animateNow: boolean) => {
       if (cancelled || !spanRef.current) return;
+      annotation?.remove();
       annotation = annotate(spanRef.current, {
         type,
         color,
@@ -48,10 +50,10 @@ export function SketchAnnotation({
         padding,
         iterations,
         multiline,
-        animate: !prefersReducedMotion(),
+        animate: animateNow && !prefersReducedMotion(),
         animationDuration: 500,
       });
-      if (delayMs > 0 && !prefersReducedMotion()) {
+      if (animateNow && delayMs > 0 && !prefersReducedMotion()) {
         timer = window.setTimeout(() => {
           if (!cancelled) annotation?.show();
         }, delayMs);
@@ -60,15 +62,24 @@ export function SketchAnnotation({
       }
     };
 
+    const onResize = () => {
+      if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => mountAnnotation(false), 140);
+    };
+
+    window.addEventListener('resize', onResize);
+
     if (document.fonts?.ready) {
-      document.fonts.ready.then(mountAnnotation);
+      document.fonts.ready.then(() => mountAnnotation(true));
     } else {
-      mountAnnotation();
+      mountAnnotation(true);
     }
 
     return () => {
       cancelled = true;
+      window.removeEventListener('resize', onResize);
       if (timer !== undefined) window.clearTimeout(timer);
+      if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
       annotation?.remove();
     };
     // paddingKey stabilizes array padding values across renders

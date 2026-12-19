@@ -75,6 +75,7 @@ export function SketchCard({
         ref={svgRef}
         className="sk-card__svg"
         viewBox={`0 0 ${Math.max(size.width + 8, 1)} ${Math.max(size.height + 8, 1)}`}
+        preserveAspectRatio="none"
         aria-hidden="true"
       />
       <div className="sk-card__body">{children}</div>

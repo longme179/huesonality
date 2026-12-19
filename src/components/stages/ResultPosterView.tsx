@@ -25,7 +25,7 @@ export function ResultPosterView({
   onReset,
 }: ResultPosterViewProps) {
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
-  const [shareCopied, setShareCopied] = useState(false);
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'url_updated'>('idle');
 
   const handleDownloadPng = async () => {
     setExportState('busy');
@@ -44,13 +44,13 @@ export function ResultPosterView({
     const shareUrl = `${window.location.origin}${window.location.pathname}#${hash}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2400);
+      setShareState('copied');
+      window.setTimeout(() => setShareState('idle'), 2400);
     } catch {
       // Fallback: place hash in address bar so user can copy manually without touching any server
       window.history.replaceState(null, '', `#${hash}`);
-      setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2400);
+      setShareState('url_updated');
+      window.setTimeout(() => setShareState('idle'), 3000);
     }
   };
 
@@ -142,7 +142,9 @@ export function ResultPosterView({
 
           {result.selectedEvtCards.length > 0 && (
             <div className="sk-evt-recap">
-              <span className="sk-swatch__role">4 liên tưởng sinh thái bạn đã chọn (EVT)</span>
+              <span className="sk-swatch__role">
+                {result.selectedEvtCards.length} liên tưởng sinh thái bạn đã chọn (EVT)
+              </span>
               <div className="sk-evt-recap__list">
                 {result.selectedEvtCards.map((card) => (
                   <span key={card.id} className="sk-evt-pill">
@@ -208,7 +210,11 @@ export function ResultPosterView({
                 onClick={handleCopyShareLink}
                 seed="btn-share-hash"
               >
-                {shareCopied ? '✓ Đã chép link (#hash cục bộ)' : 'Sao chép link kết quả'}
+                {shareState === 'copied'
+                  ? '✓ Đã chép link (#hash cục bộ)'
+                  : shareState === 'url_updated'
+                    ? '✓ Đã gắn link lên thanh địa chỉ'
+                    : 'Sao chép link kết quả'}
               </SketchButton>
             </div>
 

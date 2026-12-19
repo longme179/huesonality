@@ -36,11 +36,21 @@ export function useRoughSize<T extends HTMLElement>() {
     };
 
     update();
-    if (typeof ResizeObserver === 'undefined') return;
+    let rafId = 0;
+    const scheduleUpdate = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(update);
+    };
 
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', scheduleUpdate);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdate) : null;
+    ro?.observe(el);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', scheduleUpdate);
+      ro?.disconnect();
+    };
   }, []);
 
   return { ref, size };

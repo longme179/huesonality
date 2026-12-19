@@ -243,12 +243,18 @@ export function WaterArtBackdrop({
       antialias: false,
       depth: false,
       stencil: false,
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: true,
     });
     if (!gl) {
       setFallbackSvg(true);
       return;
     }
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      if (!disposed) setFallbackSvg(true);
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
 
     const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
     const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
@@ -363,9 +369,11 @@ export function WaterArtBackdrop({
 
     let disposed = false;
     let rafId = 0;
+    let waitTimer: number | undefined;
     const animateOnMount = startRevealingRef.current;
     let settled = !animateOnMount;
-    const startTs = performance.now();
+    let animationStarted = false;
+    let startTs = performance.now();
 
     const tick = (now: number) => {
       if (disposed) return;
@@ -384,6 +392,17 @@ export function WaterArtBackdrop({
       }
     };
 
+    const startAnimationOnce = () => {
+      if (disposed || animationStarted) return;
+      animationStarted = true;
+      if (waitTimer !== undefined) {
+        window.clearTimeout(waitTimer);
+        waitTimer = undefined;
+      }
+      startTs = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
@@ -392,7 +411,9 @@ export function WaterArtBackdrop({
       texH = img.naturalHeight || 1080;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      if (settled) {
+      if (animateOnMount && !animationStarted) {
+        startAnimationOnce();
+      } else if (settled) {
         drawFrame(1, WATER_RIPPLE_DURATION_MS * 0.001);
       }
     };
@@ -402,7 +423,13 @@ export function WaterArtBackdrop({
     img.src = artworkUrl;
 
     if (animateOnMount) {
-      rafId = window.requestAnimationFrame(tick);
+      // Wait briefly (up to 240ms) for remote WebP so the ripple rarely starts on a blank placeholder
+      if (img.complete && img.naturalWidth > 0) {
+        startAnimationOnce();
+      } else {
+        drawFrame(0, 0);
+        waitTimer = window.setTimeout(startAnimationOnce, 240);
+      }
     } else {
       drawFrame(1, WATER_RIPPLE_DURATION_MS * 0.001);
     }
@@ -411,12 +438,21 @@ export function WaterArtBackdrop({
       resize();
       if (settled) drawFrame(1, WATER_RIPPLE_DURATION_MS * 0.001);
     };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && settled) {
+        drawFrame(1, WATER_RIPPLE_DURATION_MS * 0.001);
+      }
+    };
     window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       disposed = true;
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (waitTimer !== undefined) window.clearTimeout(waitTimer);
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
       gl.deleteTexture(texture);
       gl.deleteBuffer(buf);
       gl.deleteProgram(program);

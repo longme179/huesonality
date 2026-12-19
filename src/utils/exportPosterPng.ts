@@ -168,8 +168,14 @@ function slugifyName(nameVi: string): string {
  * HTMLCanvasElement with Rough.js and local fonts, then download as PNG locally.
  */
 export async function exportPosterPng(result: PersonalColorResult): Promise<void> {
-  if (document.fonts?.ready) {
-    await document.fonts.ready;
+  if (document.fonts) {
+    // Explicitly load exact font weights used on the offscreen Canvas so browsers don't skip unused weights
+    await Promise.allSettled([
+      document.fonts.load('700 48px "Shantell Sans"'),
+      document.fonts.load('500 21px "Playpen Sans"'),
+      document.fonts.load('600 19px "Playpen Sans"'),
+      document.fonts.ready,
+    ]);
   }
 
   const canvas = document.createElement('canvas');
@@ -237,10 +243,10 @@ export async function exportPosterPng(result: PersonalColorResult): Promise<void
   ctx.fillText(result.coreColor.hex, left, heroY + heroH + 44);
 
   ctx.fillStyle = INK;
-  ctx.font = '500 22px "Playpen Sans", cursive, sans-serif';
+  ctx.font = '500 21px "Playpen Sans", cursive, sans-serif';
   const summaryLines = wrapLines(ctx, result.summaryVi, contentW);
   summaryLines.slice(0, 3).forEach((line, idx) => {
-    ctx.fillText(line, left, heroY + heroH + 84 + idx * 32);
+    ctx.fillText(line, left, heroY + heroH + 84 + idx * 31);
   });
 
   // 4. Context Palette Row (3 swatches: Core / Focus / Rest)
@@ -330,13 +336,13 @@ export async function exportPosterPng(result: PersonalColorResult): Promise<void
   // Selected EVT tags
   ctx.fillStyle = INK_MUTED;
   ctx.font = '600 17px "Playpen Sans", cursive, sans-serif';
-  ctx.fillText('MỐC SINH THÁI ĐÃ CHỌN (EVT):', rightX, 1202);
+  ctx.fillText('MỐC SINH THÁI ĐÃ CHỌN (EVT):', rightX, 1196);
   ctx.fillStyle = INK;
-  ctx.font = '500 19px "Playpen Sans", cursive, sans-serif';
+  ctx.font = '500 18px "Playpen Sans", cursive, sans-serif';
   const evtText = result.selectedEvtCards.map((c) => c.labelVi).join(' · ');
   wrapLines(ctx, evtText, rightW)
-    .slice(0, 2)
-    .forEach((line, idx) => ctx.fillText(line, rightX, 1232 + idx * 28));
+    .slice(0, 3)
+    .forEach((line, idx) => ctx.fillText(line, rightX, 1226 + idx * 25));
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');

@@ -129,9 +129,13 @@ export function computeTargetPad(
   const lightHeavy = clamp(ou.lightHeavy, -1, 1);
   const softHard = clamp(ou.softHard, -1, 1);
 
+  // Ou et al. (2004) orthogonal factors:
+  // Colour Weight (lightHeavy + softHard) -> Pleasure/Lightness & Dominance
+  // Colour Activity (activePassive) -> Arousal; Colour Heat (warmCool) -> Hue (+ gentle warm arousal)
+  // Keeping warmCool out of statePad.pleasure avoids penalizing cool-tone preferences (Palmer & Schloss, 2010).
   const statePad: PadCoordinates = {
-    pleasure: clamp(0.35 * lightHeavy + 0.35 * softHard + 0.3 * warmCool, -1, 1),
-    arousal: clamp(0.75 * activePassive + 0.25 * warmCool, -1, 1),
+    pleasure: clamp(0.5 * lightHeavy + 0.5 * softHard, -1, 1),
+    arousal: clamp(0.85 * activePassive + 0.15 * warmCool, -1, 1),
     dominance: clamp(-0.55 * lightHeavy - 0.45 * softHard, -1, 1),
   };
 
@@ -215,17 +219,17 @@ export function synthesizeHue(
 
   const emotionAnchors: readonly [number, number][] = [
     // Joy / Amusement -> warm yellow-gold
-    [78, pos(p) * (0.5 + 0.5 * pos(a)) + 0.35 * pos(e) + 0.08],
+    [78, pos(p) * (0.5 + 0.5 * pos(a)) + 0.35 * pos(e)],
     // Passion / Energy -> warm coral-red
-    [22, pos(a) * (0.45 + 0.55 * pos(d)) + 0.25 * pos(e)],
+    [29, pos(a) * (0.45 + 0.55 * pos(d)) + 0.25 * pos(e)],
     // Contentment / Relief / Calm -> aqua-jade / sky-green
-    [188, pos(p) * (0.5 + 0.5 * pos(-a)) + 0.4 * pos(es) + 0.1],
+    [188, pos(p) * (0.5 + 0.5 * pos(-a)) + 0.4 * pos(es)],
     // Wonder / Contemplation -> deep indigo-blue
-    [258, 0.55 * pos(-e) + 0.45 * pos(o) + 0.35 * pos(-a) + 0.08],
+    [260, 0.55 * pos(-e) + 0.45 * pos(o) + 0.35 * pos(-a)],
     // Tenderness / Empathy -> soft rose
     [342, 0.6 * pos(ag) + 0.3 * pos(-d) + 0.2 * pos(p)],
     // Tension / High-arousal intensity -> crimson
-    [12, 0.85 * pos(-p) * pos(a)],
+    [18, 0.85 * pos(-p) * pos(a)],
     // Nostalgia / Quiet melancholy -> twilight blue-violet
     [272, 0.75 * pos(-p) * pos(-a) + 0.25 * pos(-es)],
   ];
@@ -238,9 +242,12 @@ export function synthesizeHue(
     jonY += sy * weight;
   }
   const jonMag = Math.hypot(jonX, jonY);
-  const jonUnitX = jonMag > 1e-6 ? jonX / jonMag : degToUnitVec(220)[0];
-  const jonUnitY = jonMag > 1e-6 ? jonY / jonMag : degToUnitVec(220)[1];
-  const jonauskaiteDeg = normalizeHue((Math.atan2(jonUnitY, jonUnitX) * 180) / Math.PI);
+  // Scale by actual emotional intensity (0..1) so neutral inputs do not inject an artificial hue pull
+  const jonStrength = Math.min(1, jonMag);
+  const jonVecX = jonMag > 1e-6 ? (jonX / jonMag) * jonStrength : 0;
+  const jonVecY = jonMag > 1e-6 ? (jonY / jonMag) * jonStrength : 0;
+  const jonauskaiteDeg =
+    jonMag > 1e-6 ? normalizeHue((Math.atan2(jonY, jonX) * 180) / Math.PI) : 220;
 
   // 3. Ou et al. (2004) Warm-Cool vector along 50° (warm) <-> 230° (cool)
   const warmCool = clamp(ou.warmCool, -1, 1);
@@ -250,8 +257,8 @@ export function synthesizeHue(
   const ouWarmCoolDeg = warmCool >= 0 ? 50 : 230;
 
   // Weighted circular sum
-  const vx = 0.48 * evtX + 0.27 * jonUnitX + 0.25 * ouX;
-  const vy = 0.48 * evtY + 0.27 * jonUnitY + 0.25 * ouY;
+  const vx = 0.48 * evtX + 0.27 * jonVecX + 0.25 * ouX;
+  const vy = 0.48 * evtY + 0.27 * jonVecY + 0.25 * ouY;
 
   // Deterministic fallback to 220° (universal cross-cultural blue baseline) if vectors cancel exactly
   const hueDeg =

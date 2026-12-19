@@ -154,13 +154,13 @@
   animation-delay: -2.4s;
 }
 
-/* --- 2. Cinematic 2.8s Water-Surface Ripple Transition --- */
+/* --- 2. Cinematic 3.4s Water-Surface Ripple Transition --- */
 @keyframes sk-ripple-clip-expand {
   0% {
-    clip-path: circle(0px at var(--ripple-x, 50vw) var(--ripple-y, 50vh));
+    clip-path: circle(0px at var(--ripple-x, 50%) var(--ripple-y, 35vh));
   }
   100% {
-    clip-path: circle(155vmax at var(--ripple-x, 50vw) var(--ripple-y, 50vh));
+    clip-path: circle(var(--ripple-max-r, 3800px) at var(--ripple-x, 50%) var(--ripple-y, 35vh));
   }
 }
 
@@ -179,7 +179,7 @@
 }
 
 .sk-ripple-clip {
-  animation: sk-ripple-clip-expand 2800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: sk-ripple-clip-expand 3400ms cubic-bezier(0.22, 0.84, 0.32, 1) both;
   will-change: clip-path;
 }
 
@@ -210,12 +210,12 @@
 }
 
 .sk-shockwave__caustic--primary {
-  animation: sk-caustic-wave 2800ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: sk-caustic-wave 3400ms cubic-bezier(0.22, 0.84, 0.32, 1) forwards;
 }
 
 .sk-shockwave__caustic--secondary {
   opacity: 0;
-  animation: sk-caustic-wave 2800ms cubic-bezier(0.16, 1, 0.3, 1) 280ms both;
+  animation: sk-caustic-wave 3400ms cubic-bezier(0.22, 0.84, 0.32, 1) 320ms both;
 }
 
 /* --- 3. Staggered Poster Fade Behind Water Wavefront (no Y-shift so RoughNotation stays aligned) --- */

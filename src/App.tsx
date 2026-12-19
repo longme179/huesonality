@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ColorShockwave, type RippleOrigin } from './components/effects/ColorShockwave';
 import { WaterArtBackdrop } from './components/scenes/WaterArtBackdrop';
 import { LandingView } from './components/stages/LandingView';
@@ -46,6 +46,12 @@ export function App() {
   );
   const [revealing, setRevealing] = useState<boolean>(Boolean(initialShared));
   const [backdropUrl, setBackdropUrl] = useState<string>(() => pickRandomBackdrop());
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [shellClipGeom, setShellClipGeom] = useState<{
+    readonly x: number;
+    readonly y: number;
+    readonly maxR: number;
+  } | null>(null);
 
   // React to pasted #c1... links and browser Back navigation clearing the hash
   useEffect(() => {
@@ -89,6 +95,27 @@ export function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [step]);
+
+  // Measure the full Result document height at scrollY = 0 before first painted reveal frame
+  // so clip-path circle aligns dead-center and expands smoothly past the bottom card & footer.
+  useLayoutEffect(() => {
+    if (step !== 'result' || !revealing || !revealOrigin) {
+      setShellClipGeom(null);
+      return;
+    }
+    window.scrollTo(0, 0);
+    const el = shellRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const localX = Math.round(revealOrigin.x - rect.left);
+    const localY = Math.round(revealOrigin.y - rect.top);
+    const fullW = Math.max(el.offsetWidth, rect.width);
+    const fullH = Math.max(el.scrollHeight, el.offsetHeight, window.innerHeight);
+    const maxR = Math.ceil(
+      Math.hypot(Math.max(localX, fullW - localX), Math.max(localY, fullH - localY)) + 120,
+    );
+    setShellClipGeom({ x: localX, y: localY, maxR });
+  }, [step, revealing, revealOrigin]);
 
   const input = useMemo(() => ({ tipi, ou, evtCards }), [tipi, ou, evtCards]);
 
@@ -161,8 +188,9 @@ export function App() {
   const posterRevealStyle: CSSProperties | undefined =
     step === 'result' && revealing && revealOrigin
       ? ({
-          '--ripple-x': `${revealOrigin.x}px`,
-          '--ripple-y': `${revealOrigin.y}px`,
+          '--ripple-x': `${shellClipGeom ? shellClipGeom.x : revealOrigin.x}px`,
+          '--ripple-y': `${shellClipGeom ? shellClipGeom.y : revealOrigin.y}px`,
+          '--ripple-max-r': `${shellClipGeom ? shellClipGeom.maxR : 3800}px`,
         } as CSSProperties)
       : undefined;
 
@@ -183,6 +211,7 @@ export function App() {
       )}
 
       <div
+        ref={shellRef}
         className={`app-shell ${step === 'result' && revealing ? 'sk-ripple-clip' : ''}`}
         style={posterRevealStyle}
       >

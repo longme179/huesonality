@@ -4,7 +4,7 @@ import type { CssThemeTokens } from '../../engine/types';
 import type { RippleOrigin } from '../effects/ColorShockwave';
 import { prefersReducedMotion } from '../sketch';
 
-export const WATER_RIPPLE_DURATION_MS = 2800;
+export const WATER_RIPPLE_DURATION_MS = 3400;
 
 export interface WaterArtBackdropProps {
   readonly artworkUrl: string;
@@ -75,8 +75,8 @@ const FRAG_SRC = `
     vec2 dir = dist > 0.001 ? delta / dist : vec2(0.0);
     float angle = atan(delta.y, delta.x);
 
-    // Fluid deceleration matching CSS cubic-bezier(0.16, 1, 0.3, 1)
-    float eased = 1.0 - pow(1.0 - clamp(uRawT, 0.0, 1.0), 3.3);
+    // Smooth unhurried liquid deceleration synchronized with CSS card ripple (3.4s)
+    float eased = 1.0 - pow(1.0 - clamp(uRawT, 0.0, 1.0), 2.5);
 
     // Subtle organic liquid wobble so wavefront feels like real water on paper
     float wobble = (

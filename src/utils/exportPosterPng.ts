@@ -165,9 +165,11 @@ function slugifyName(nameVi: string): string {
 
 /**
  * Render a 1080×1350 Sketchy Personal Color Scientific Poster purely on an offscreen
- * HTMLCanvasElement with Rough.js and local fonts, then download as PNG locally.
+ * HTMLCanvasElement with Rough.js and local fonts, returning the PNG Blob and suggested filename.
  */
-export async function exportPosterPng(result: PersonalColorResult): Promise<void> {
+export async function renderPosterPngBlob(
+  result: PersonalColorResult,
+): Promise<{ readonly blob: Blob; readonly filename: string }> {
   if (document.fonts) {
     // Explicitly load exact font weights used on the offscreen Canvas so browsers don't skip unused weights
     await Promise.allSettled([
@@ -348,12 +350,53 @@ export async function exportPosterPng(result: PersonalColorResult): Promise<void
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png');
   });
 
+  const filename = `huesonality-${slugifyName(result.coreColor.nameVi) || 'personal-color'}.png`;
+  return { blob, filename };
+}
+
+/** Render and trigger local PNG file download without touching any server. */
+export async function exportPosterPng(result: PersonalColorResult): Promise<void> {
+  const { blob, filename } = await renderPosterPngBlob(result);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `huesonality-${slugifyName(result.coreColor.nameVi) || 'personal-color'}.png`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export type NativeShareOutcome = 'shared_with_image' | 'shared_link' | 'cancelled' | 'unsupported';
+
+/**
+ * Invoke native Web Share API (primarily mobile iOS/Android) to share the locally rendered
+ * Poster PNG file together with the stateless #hash link directly to Messenger/Zalo/etc.
+ */
+export async function sharePosterWithLink(
+  result: PersonalColorResult,
+  shareUrl: string,
+): Promise<NativeShareOutcome> {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return 'unsupported';
+  }
+
+  const title = `${result.coreColor.nameVi} (${result.coreColor.hex}) — Huesonality`;
+  const text = `Màu sắc tâm lý cá nhân của mình là ${result.coreColor.nameVi} (${result.coreColor.hex}) — Huesonality:`;
+
+  try {
+    const { blob, filename } = await renderPosterPngBlob(result);
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title, text, url: shareUrl, files: [file] });
+      return 'shared_with_image';
+    }
+    await navigator.share({ title, text, url: shareUrl });
+    return 'shared_link';
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return 'cancelled';
+    }
+    return 'unsupported';
+  }
 }

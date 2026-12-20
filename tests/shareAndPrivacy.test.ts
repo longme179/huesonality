@@ -108,8 +108,19 @@ describe('Zero-Data & Zero-Network Privacy Audit', () => {
     const html = readFileSync(htmlPath, 'utf8');
     expect(html).toContain('http-equiv="Content-Security-Policy"');
     expect(html).toContain("connect-src 'none'");
-    const htmlWithoutSvgXmlns = html.replace(/xmlns=['"]http:\/\/www\.w3\.org\/2000\/svg['"]/g, '');
-    expect(/https?:\/\//i.test(htmlWithoutSvgXmlns)).toBe(false);
+    expect(html).toContain('property="og:image"');
+    expect(html).toContain('content="https://huesonality.longme.workers.dev/og-preview.png"');
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
+    expect(existsSync(join(distDir, 'og-preview.png'))).toBe(true);
+
+    // Strip only SVG xmlns and self-origin Open Graph / canonical metadata; zero third-party URLs allowed
+    const htmlWithoutAllowedMeta = html
+      .replace(/xmlns=['"]http:\/\/www\.w3\.org\/2000\/svg['"]/g, '')
+      .replace(
+        /<(?:meta|link)\b[^>]*https:\/\/huesonality\.longme\.workers\.dev\/[^"']*[^>]*>/gi,
+        '',
+      );
+    expect(/https?:\/\//i.test(htmlWithoutAllowedMeta)).toBe(false);
 
     const cssFiles = walkFiles(join(distDir, 'assets'), ['.css']);
     expect(cssFiles.length).toBeGreaterThan(0);

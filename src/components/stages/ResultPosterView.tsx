@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { encodeShareHash } from '../../engine/shareCodec';
 import type { AssessmentInput, PersonalColorResult } from '../../engine/types';
-import { exportPosterPng } from '../../utils/exportPosterPng';
+import { exportPosterPng, sharePosterWithLink } from '../../utils/exportPosterPng';
 import { EvtDoodleIcon } from '../doodles/EvtDoodleIcons';
 import {
   InkSwatch,
@@ -26,6 +26,16 @@ export function ResultPosterView({
 }: ResultPosterViewProps) {
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'url_updated'>('idle');
+  const [nativeShareState, setNativeShareState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const supportsNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const buildShareUrl = () => {
+    const hash = encodeShareHash(input);
+    return {
+      hash,
+      shareUrl: `${window.location.origin}${window.location.pathname}#${hash}`,
+    };
+  };
 
   const handleDownloadPng = async () => {
     setExportState('busy');
@@ -40,8 +50,7 @@ export function ResultPosterView({
   };
 
   const handleCopyShareLink = async () => {
-    const hash = encodeShareHash(input);
-    const shareUrl = `${window.location.origin}${window.location.pathname}#${hash}`;
+    const { hash, shareUrl } = buildShareUrl();
     try {
       await navigator.clipboard.writeText(shareUrl);
       setShareState('copied');
@@ -51,6 +60,21 @@ export function ResultPosterView({
       window.history.replaceState(null, '', `#${hash}`);
       setShareState('url_updated');
       window.setTimeout(() => setShareState('idle'), 3000);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    setNativeShareState('busy');
+    const { shareUrl } = buildShareUrl();
+    const outcome = await sharePosterWithLink(result, shareUrl);
+    if (outcome === 'shared_with_image' || outcome === 'shared_link') {
+      setNativeShareState('done');
+      window.setTimeout(() => setNativeShareState('idle'), 2400);
+      return;
+    }
+    setNativeShareState('idle');
+    if (outcome === 'unsupported') {
+      await handleCopyShareLink();
     }
   };
 
@@ -203,6 +227,22 @@ export function ResultPosterView({
                       ? 'Không thể xuất PNG — thử lại'
                       : 'Tải thẻ màu PNG'}
               </SketchButton>
+
+              {supportsNativeShare && (
+                <SketchButton
+                  variant="secondary"
+                  accent
+                  disabled={nativeShareState === 'busy'}
+                  onClick={handleNativeShare}
+                  seed="btn-native-share"
+                >
+                  {nativeShareState === 'busy'
+                    ? 'Đang chuẩn bị ảnh...'
+                    : nativeShareState === 'done'
+                      ? '✓ Đã mở chia sẻ!'
+                      : 'Chia sẻ ảnh & link'}
+                </SketchButton>
+              )}
 
               <SketchButton
                 variant="secondary"

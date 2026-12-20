@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ColorShockwave, type RippleOrigin } from './components/effects/ColorShockwave';
+import {
+  ColorShockwave,
+  type RippleOrigin,
+  type ShockwaveHandle,
+  type WaveFrameState,
+} from './components/effects/ColorShockwave';
 import { WaterArtBackdrop } from './components/scenes/WaterArtBackdrop';
 import { LandingView } from './components/stages/LandingView';
 import { ResultPosterView } from './components/stages/ResultPosterView';
@@ -46,12 +51,7 @@ export function App() {
   );
   const [revealing, setRevealing] = useState<boolean>(Boolean(initialShared));
   const [backdropUrl, setBackdropUrl] = useState<string>(() => pickRandomBackdrop());
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const [shellClipGeom, setShellClipGeom] = useState<{
-    readonly x: number;
-    readonly y: number;
-    readonly maxR: number;
-  } | null>(null);
+  const shockwaveRef = useRef<ShockwaveHandle | null>(null);
 
   // React to pasted #c1... links and browser Back navigation clearing the hash
   useEffect(() => {
@@ -87,35 +87,22 @@ export function App() {
     preloader.src = backdropUrl;
   }, [step, backdropUrl]);
 
-  // Scroll back to top smoothly on stage transitions (instant top-jump on ripple reveal, Safari-safe)
-  useEffect(() => {
+  // Reset scroll cleanly before first painted Result frame (Safari & mobile safe)
+  useLayoutEffect(() => {
     if (step === 'result') {
       window.scrollTo(0, 0);
-    } else {
+    }
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== 'result') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [step]);
 
-  // Measure the full Result document height at scrollY = 0 before first painted reveal frame
-  // so clip-path circle aligns dead-center and expands smoothly past the bottom card & footer.
-  useLayoutEffect(() => {
-    if (step !== 'result' || !revealing || !revealOrigin) {
-      setShellClipGeom(null);
-      return;
-    }
-    window.scrollTo(0, 0);
-    const el = shellRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const localX = Math.round(revealOrigin.x - rect.left);
-    const localY = Math.round(revealOrigin.y - rect.top);
-    const fullW = Math.max(el.offsetWidth, rect.width);
-    const fullH = Math.max(el.scrollHeight, el.offsetHeight, window.innerHeight);
-    const maxR = Math.ceil(
-      Math.hypot(Math.max(localX, fullW - localX), Math.max(localY, fullH - localY)) + 120,
-    );
-    setShellClipGeom({ x: localX, y: localY, maxR });
-  }, [step, revealing, revealOrigin]);
+  const handleWaveFrame = useCallback((frame: WaveFrameState) => {
+    shockwaveRef.current?.update(frame);
+  }, []);
 
   const input = useMemo(() => ({ tipi, ou, evtCards }), [tipi, ou, evtCards]);
 
@@ -185,15 +172,6 @@ export function App() {
         } as CSSProperties)
       : {};
 
-  const posterRevealStyle: CSSProperties | undefined =
-    step === 'result' && revealing && revealOrigin
-      ? ({
-          '--ripple-x': `${shellClipGeom ? shellClipGeom.x : revealOrigin.x}px`,
-          '--ripple-y': `${shellClipGeom ? shellClipGeom.y : revealOrigin.y}px`,
-          '--ripple-max-r': `${shellClipGeom ? shellClipGeom.maxR : 3800}px`,
-        } as CSSProperties)
-      : undefined;
-
   return (
     <div className="app-root" style={themeStyle}>
       {step === 'result' && result && (
@@ -202,19 +180,16 @@ export function App() {
           tokens={result.cssTokens}
           origin={revealOrigin}
           revealing={revealing}
+          onWaveFrame={handleWaveFrame}
           onRevealSettled={handleShockwaveDone}
         />
       )}
 
       {step === 'result' && result && revealing && revealOrigin && (
-        <ColorShockwave origin={revealOrigin} />
+        <ColorShockwave origin={revealOrigin} handleRef={shockwaveRef} />
       )}
 
-      <div
-        ref={shellRef}
-        className={`app-shell ${step === 'result' && revealing ? 'sk-ripple-clip' : ''}`}
-        style={posterRevealStyle}
-      >
+      <div className="app-shell">
         <main className="app-main">
           {step === 'landing' && (
             <LandingView

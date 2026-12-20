@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { clampRippleOrigin } from '../src/components/effects/ColorShockwave';
+import { computeBoundedSliderLabelX } from '../src/components/sketch/SketchSlider';
 import { synthesizePersonalColor } from '../src/engine/colorSynthesizer';
 import { EVT_CATALOG } from '../src/engine/evtCatalog';
 import {
@@ -298,5 +300,42 @@ describe('Distribution Balance & Psychometric Calibration Regressions', () => {
     });
     expect(neutralRes.coreColor.oklch.l).toBeCloseTo(0.59, 3);
     expect(neutralRes.coreColor.oklch.h).toBeCloseTo(220, 3);
+  });
+
+  it('clamps the thumb-following slider label strictly inside track horizontal bounds', () => {
+    // Desktop 660px container, padX 16 => track [16..644], label 100px
+    expect(computeBoundedSliderLabelX(660, 16, 0, 100)).toBe(16);
+    expect(computeBoundedSliderLabelX(660, 16, 0.5, 100)).toBe(280);
+    expect(computeBoundedSliderLabelX(660, 16, 1, 100)).toBe(544);
+
+    // Narrow mobile 292px container, long label 165px => track [16..276]
+    expect(computeBoundedSliderLabelX(292, 16, 0, 165)).toBe(16);
+    expect(computeBoundedSliderLabelX(292, 16, 1, 165)).toBe(111);
+    expect(computeBoundedSliderLabelX(292, 16, 1, 165) + 165).toBeLessThanOrEqual(276);
+
+    // Ultra-narrow fallback when label exceeds track width (never overflows container)
+    expect(computeBoundedSliderLabelX(150, 16, 0, 140)).toBe(0);
+    expect(computeBoundedSliderLabelX(150, 16, 1, 140)).toBe(10);
+  });
+
+  it('clamps mobile ripple tap origins inside safe [12%..88%] x [15%..85%] bounds while keeping desktop exact', () => {
+    // Mobile 390x844: bottom-right tap near browser bar gets pulled into safe zone
+    const mobBottom = clampRippleOrigin({ x: 380, y: 830 }, 390, 844);
+    expect(mobBottom.x).toBeCloseTo(390 * 0.88, 3);
+    expect(mobBottom.y).toBeCloseTo(844 * 0.85, 3);
+
+    // Mobile top-left extreme
+    const mobTop = clampRippleOrigin({ x: 5, y: 10 }, 390, 844);
+    expect(mobTop.x).toBeCloseTo(390 * 0.12, 3);
+    expect(mobTop.y).toBeCloseTo(844 * 0.15, 3);
+
+    // Desktop 1440x900 preserves exact pointer coordinates inside viewport
+    const desk = clampRippleOrigin({ x: 1120, y: 810 }, 1440, 900);
+    expect(desk).toEqual({ x: 1120, y: 810 });
+
+    // Null / NaN fallback safely centers at (50%, 35%)
+    const fallback = clampRippleOrigin({ x: Number.NaN, y: Number.POSITIVE_INFINITY }, 390, 844);
+    expect(fallback.x).toBeCloseTo(390 * 0.5, 3);
+    expect(fallback.y).toBeCloseTo(844 * 0.35, 3);
   });
 });

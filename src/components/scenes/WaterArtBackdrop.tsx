@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { PAPER_BG_HEX, hexToRgb01 } from '../../engine/oklch';
 import type { CssThemeTokens } from '../../engine/types';
-import type { RippleOrigin } from '../effects/ColorShockwave';
+import {
+  clampRippleOrigin,
+  type RippleOrigin,
+  type WaveFrameState,
+} from '../effects/ColorShockwave';
 import { prefersReducedMotion } from '../sketch';
 
 export const WATER_RIPPLE_DURATION_MS = 3400;
@@ -11,7 +15,29 @@ export interface WaterArtBackdropProps {
   readonly tokens: CssThemeTokens;
   readonly origin: RippleOrigin | null;
   readonly revealing: boolean;
+  readonly onWaveFrame?: (frame: WaveFrameState) => void;
   readonly onRevealSettled?: () => void;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function computeWaveMetrics(
+  rawT: number,
+  viewW: number,
+  viewH: number,
+  originX: number,
+  originY: number,
+): WaveFrameState {
+  const clampedT = Math.max(0, Math.min(1, rawT));
+  const eased = 1 - Math.pow(1 - clampedT, 2.5);
+  const maxRadius =
+    Math.hypot(Math.max(originX, viewW - originX), Math.max(originY, viewH - originY)) * 1.16;
+  const frontR = maxRadius * eased;
+  const damping = smoothstep(0.0, 0.05, clampedT) * (1 - smoothstep(0.74, 1.0, clampedT));
+  return { viewW, viewH, originX, originY, frontR, maxRadius, rawT: clampedT, damping };
 }
 
 const VERT_SRC = `
@@ -28,7 +54,11 @@ const VERT_SRC = `
  * settled completely static with 0% idle GPU cost.
  */
 const FRAG_SRC = `
-  precision highp float;
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+  #else
+    precision mediump float;
+  #endif
 
   uniform sampler2D uTex;
   uniform vec2 uViewSize;
@@ -55,7 +85,9 @@ const FRAG_SRC = `
     } else {
       scale.x = viewAspect / texAspect;
     }
-    return clamp((uv - 0.5) * scale + 0.5, 0.001, 0.999);
+    // On portrait mobile screens, shift crop away from the blank Ma center toward illustrated brushwork
+    float centerX = mix(0.18, 0.5, smoothstep(0.6, 1.15, viewAspect));
+    return clamp((uv - 0.5) * scale + vec2(centerX, 0.5), 0.001, 0.999);
   }
 
   vec3 sampleMonochromeLut(float lum) {
@@ -114,11 +146,16 @@ const FRAG_SRC = `
     float cleanLum = clamp((rawLum - 0.03) / 0.94, 0.0, 1.0);
     vec3 artColor = sampleMonochromeLut(cleanLum);
 
-    // Feathered central 'Ma' mist veil: 100% pure paper wash across the entire text column,
-    // fading smoothly over 140px into the full-contrast Sumi-e margins so art never overlaps text
-    float halfSafe = min(392.0, uViewSize.x * 0.48);
+    // Adaptive 'Ma' mist veil:
+    // Desktop (>=960px): 100% pure paper wash across the central 768px Poster column, full Sumi-e margins.
+    // Mobile (<560px): soft 76%->52% watercolor wash so monochrome brushwork & water refraction remain visible
+    // behind the header and card gaps while solid card backgrounds preserve crisp text contrast.
+    float wideFactor = smoothstep(560.0, 960.0, uViewSize.x);
     float distFromCenterX = abs(p.x - uViewSize.x * 0.5);
-    float maVeil = 1.0 - smoothstep(halfSafe - 8.0, halfSafe + 136.0, distFromCenterX);
+    float desktopVeil = 1.0 - smoothstep(384.0, 528.0, distFromCenterX);
+    float mobileEdgeFade = smoothstep(uViewSize.x * 0.28, uViewSize.x * 0.5, distFromCenterX);
+    float mobileVeil = mix(0.76, 0.52, mobileEdgeFade);
+    float maVeil = mix(mobileVeil, desktopVeil, wideFactor);
     artColor = mix(artColor, uLut5, maVeil);
 
     // Subtle sketchbook dot-grid that also bends with the passing water wave!
@@ -217,21 +254,52 @@ export function WaterArtBackdrop({
   tokens,
   origin,
   revealing,
+  onWaveFrame,
   onRevealSettled,
 }: WaterArtBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackSvg, setFallbackSvg] = useState<boolean>(() => prefersReducedMotion());
+  const onWaveFrameRef = useRef(onWaveFrame);
+  onWaveFrameRef.current = onWaveFrame;
   const onSettledRef = useRef(onRevealSettled);
   onSettledRef.current = onRevealSettled;
   const startRevealingRef = useRef(revealing);
   if (revealing) startRevealingRef.current = true;
 
-  // If reduced motion or SVG fallback is active, settle immediately so clip-path is skipped cleanly
+  // Fallback clock when WebGL is unavailable (still drives the SVG paper curtain smoothly unless reduced motion)
   useEffect(() => {
-    if (fallbackSvg && revealing) {
+    if (!fallbackSvg || !revealing) return;
+    if (prefersReducedMotion()) {
+      startRevealingRef.current = false;
       onSettledRef.current?.();
+      return;
     }
-  }, [fallbackSvg, revealing]);
+
+    let disposed = false;
+    let rafId = 0;
+    const startTs = performance.now();
+
+    const tickFallback = (now: number) => {
+      if (disposed) return;
+      const viewW = Math.max(1, window.innerWidth);
+      const viewH = Math.max(1, window.innerHeight);
+      const safeOrigin = clampRippleOrigin(origin, viewW, viewH);
+      const rawT = Math.min(1, (now - startTs) / WATER_RIPPLE_DURATION_MS);
+      onWaveFrameRef.current?.(computeWaveMetrics(rawT, viewW, viewH, safeOrigin.x, safeOrigin.y));
+      if (rawT < 1) {
+        rafId = window.requestAnimationFrame(tickFallback);
+      } else {
+        startRevealingRef.current = false;
+        onSettledRef.current?.();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tickFallback);
+    return () => {
+      disposed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [fallbackSvg, revealing, origin]);
 
   useEffect(() => {
     if (fallbackSvg) return;
@@ -339,14 +407,18 @@ export function WaterArtBackdrop({
     let viewW = window.innerWidth;
     let viewH = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    const originX = origin ? origin.x : viewW * 0.5;
-    const originY = origin ? origin.y : viewH * 0.35;
+    let originX = viewW * 0.5;
+    let originY = viewH * 0.35;
 
     const resize = () => {
-      viewW = window.innerWidth;
-      viewH = window.innerHeight;
+      // Measure actual CSS box (guards against mobile URL-bar aspect stretch vs innerHeight)
+      const rect = canvas.getBoundingClientRect();
+      viewW = Math.max(1, Math.round(rect.width || window.innerWidth));
+      viewH = Math.max(1, Math.round(rect.height || window.innerHeight));
       dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const safeOrigin = clampRippleOrigin(origin, viewW, viewH);
+      originX = safeOrigin.x;
+      originY = safeOrigin.y;
       canvas.width = Math.max(1, Math.round(viewW * dpr));
       canvas.height = Math.max(1, Math.round(viewH * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -354,7 +426,7 @@ export function WaterArtBackdrop({
       gl.uniform1f(loc.uDpr, dpr);
       gl.uniform2f(loc.uOrigin, originX, originY);
       const maxR =
-        Math.hypot(Math.max(originX, viewW - originX), Math.max(originY, viewH - originY)) * 1.18;
+        Math.hypot(Math.max(originX, viewW - originX), Math.max(originY, viewH - originY)) * 1.16;
       gl.uniform1f(loc.uMaxRadius, maxR);
     };
 
@@ -363,6 +435,9 @@ export function WaterArtBackdrop({
       gl.uniform1f(loc.uRawT, rawT);
       gl.uniform1f(loc.uTime, timeSec);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (startRevealingRef.current) {
+        onWaveFrameRef.current?.(computeWaveMetrics(rawT, viewW, viewH, originX, originY));
+      }
     };
 
     resize();
@@ -444,6 +519,7 @@ export function WaterArtBackdrop({
       }
     };
     window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
@@ -452,6 +528,7 @@ export function WaterArtBackdrop({
       if (waitTimer !== undefined) window.clearTimeout(waitTimer);
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
       window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       gl.deleteTexture(texture);
       gl.deleteBuffer(buf);

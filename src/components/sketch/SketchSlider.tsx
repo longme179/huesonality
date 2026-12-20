@@ -1,6 +1,33 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import rough from 'roughjs';
 import { hashSeed, useRoughSize } from './useRoughSize';
+
+const SLIDER_PAD_X = 16;
+
+/**
+ * Compute horizontal left offset (px) for the floating value label so it centers
+ * over the slider thumb while staying strictly clamped within [padX, width - padX].
+ */
+export function computeBoundedSliderLabelX(
+  containerWidth: number,
+  padX: number,
+  ratio: number,
+  labelWidth: number,
+): number {
+  const safeW = Math.max(0, Number.isFinite(containerWidth) ? containerWidth : 0);
+  const safeRatio = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0.5));
+  const safeLabelW = Math.max(0, Number.isFinite(labelWidth) ? labelWidth : 0);
+  const trackW = Math.max(0, safeW - padX * 2);
+  const thumbX = padX + trackW * safeRatio;
+
+  const minLeft = safeLabelW <= trackW ? padX : 0;
+  const maxLeft =
+    safeLabelW <= trackW
+      ? Math.max(minLeft, safeW - padX - safeLabelW)
+      : Math.max(0, safeW - safeLabelW);
+
+  return Math.max(minLeft, Math.min(thumbX - safeLabelW / 2, maxLeft));
+}
 
 export interface SketchSliderProps {
   readonly label: string;
@@ -34,9 +61,34 @@ export function SketchSlider({
   const inputId = useId();
   const { ref, size } = useRoughSize<HTMLDivElement>();
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const valueRef = useRef<HTMLSpanElement | null>(null);
   const resolvedSeed = hashSeed(seed ?? inputId);
 
   const ratio = max > min ? (value - min) / (max - min) : 0.5;
+
+  useLayoutEffect(() => {
+    const positionLabel = () => {
+      const el = valueRef.current;
+      if (!el) return;
+      const containerW = size.width >= 40 ? size.width : (ref.current?.getBoundingClientRect().width ?? 0);
+      if (containerW < 40) return;
+      const labelW = el.getBoundingClientRect().width || el.offsetWidth;
+      const left = computeBoundedSliderLabelX(containerW, SLIDER_PAD_X, ratio, labelW);
+      el.style.transform = `translate3d(${left.toFixed(1)}px, 0, 0)`;
+      el.style.visibility = 'visible';
+    };
+
+    positionLabel();
+    let cancelled = false;
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) positionLabel();
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [ref, size.width, ratio, valueLabel]);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -45,7 +97,7 @@ export function SketchSlider({
     while (svg.firstChild) svg.removeChild(svg.firstChild);
 
     const rc = rough.svg(svg);
-    const padX = 16;
+    const padX = SLIDER_PAD_X;
     const trackW = size.width - padX * 2;
     const cy = 22;
     const thumbX = padX + trackW * ratio;
@@ -118,8 +170,15 @@ export function SketchSlider({
         <label htmlFor={inputId} className="sk-slider__label">
           {label}
         </label>
-        {valueLabel && <span className="sk-slider__value">{valueLabel}</span>}
       </div>
+
+      {valueLabel && (
+        <div className="sk-slider__value-lane" aria-hidden="true">
+          <span ref={valueRef} className="sk-slider__value">
+            {valueLabel}
+          </span>
+        </div>
+      )}
 
       <div ref={ref} className="sk-slider__track-wrap">
         <svg

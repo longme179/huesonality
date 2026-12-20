@@ -21,8 +21,9 @@ export function StageCEvtCards({ selected, onToggle, onBack, onSubmit }: StageCE
 
   const handleRevealClick = (e: MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
-    const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
+    const hasPointer = (e.clientX > 0 || e.clientY > 0) && Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
+    const x = hasPointer ? e.clientX : rect.left + rect.width / 2;
+    const y = hasPointer ? e.clientY : rect.top + rect.height / 2;
     onSubmit({ x, y });
   };
 

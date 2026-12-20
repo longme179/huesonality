@@ -157,11 +157,12 @@ export function solveBrightnessSaturation(pad: PadCoordinates): BrightnessSatura
   const rawBrightness = rowB[0] * pad.pleasure + rowB[1] * pad.arousal + rowB[2] * pad.dominance;
   const rawSaturation = rowS[0] * pad.pleasure + rowS[1] * pad.arousal + rowS[2] * pad.dominance;
 
+  // Compensate variance attenuation from 60/40 trait-state blending + 3D->2D projection
   return {
     rawBrightness,
     rawSaturation,
-    brightness: Math.tanh(rawBrightness / 0.95),
-    saturation: Math.tanh(rawSaturation / 1.35),
+    brightness: Math.tanh(rawBrightness / 0.62),
+    saturation: Math.tanh(rawSaturation / 1.1),
   };
 }
 
@@ -176,9 +177,9 @@ function pos(x: number): number {
 
 /**
  * Synthesize Hue angle [0, 360) via circular vector weighting across 3 empirical sources:
- *   48% Ecological Valence Theory (Palmer & Schloss, 2010) — selected monochrome doodles
- *   27% Universal Color–Emotion Clusters (Jonauskaite et al., 2020, r = 0.88 across 30 nations)
- *   25% Cross-Cultural Warm–Cool Axis (Ou et al., 2004: warm peaks at 50°, cool at 230°)
+ *   - Ecological Valence Theory (Palmer & Schloss, 2010) — selected monochrome doodles (0.52)
+ *   - Universal Color–Emotion Clusters (Jonauskaite et al., 2020, r = 0.88 across 30 nations) (0.28)
+ *   - Hemisphere-gated Cross-Cultural Warm–Cool Axis (Ou et al., 2004: CIELAB 50°/230° ≈ OKLCH 44°/224°)
  */
 export function synthesizeHue(
   ou: OuAxesInput,
@@ -213,25 +214,37 @@ export function synthesizeHue(
   const evtMag = Math.hypot(evtX, evtY);
   const evtDeg = evtMag > 1e-6 ? normalizeHue((Math.atan2(evtY, evtX) * 180) / Math.PI) : null;
 
-  // 2. Jonauskaite et al. (2020) universal emotion-hue profile
+  // 2. Jonauskaite et al. (2020) universal emotion-hue profile (full chromatic coverage)
   const { pleasure: p, arousal: a, dominance: d } = targetPad;
-  const { openness: o, extraversion: e, agreeableness: ag, emotionalStability: es } = bigFive;
+  const {
+    openness: o,
+    conscientiousness: c,
+    extraversion: e,
+    agreeableness: ag,
+    emotionalStability: es,
+  } = bigFive;
 
   const emotionAnchors: readonly [number, number][] = [
-    // Joy / Amusement -> warm yellow-gold
-    [78, pos(p) * (0.5 + 0.5 * pos(a)) + 0.35 * pos(e)],
     // Passion / Energy -> warm coral-red
-    [29, pos(a) * (0.45 + 0.55 * pos(d)) + 0.25 * pos(e)],
-    // Contentment / Relief / Calm -> aqua-jade / sky-green
-    [188, pos(p) * (0.5 + 0.5 * pos(-a)) + 0.4 * pos(es)],
-    // Wonder / Contemplation -> deep indigo-blue
-    [260, 0.55 * pos(-e) + 0.45 * pos(o) + 0.35 * pos(-a)],
-    // Tenderness / Empathy -> soft rose
-    [342, 0.6 * pos(ag) + 0.3 * pos(-d) + 0.2 * pos(p)],
+    [28, pos(a) * (0.45 + 0.55 * pos(d)) + 0.25 * pos(e)],
+    // Warmth / Enthusiasm / Amusement -> amber-orange
+    [60, 0.35 * pos(e) + 0.3 * pos(p) + 0.2 * pos(a)],
+    // Joy / Optimism -> sunflower yellow
+    [96, pos(p) * (0.45 + 0.45 * pos(a)) + 0.25 * pos(e)],
+    // Calm / Nature / Contentment -> leaf green
+    [146, pos(p) * (0.35 + 0.35 * pos(-a)) + 0.3 * pos(c) + 0.25 * pos(es)],
+    // Relief / Clarity / Peace -> aqua-turquoise
+    [198, pos(p) * (0.4 + 0.4 * pos(-a)) + 0.35 * pos(es)],
+    // Wonder / Contemplation / Trust -> deep cobalt-blue
+    [252, 0.45 * pos(-e) + 0.35 * pos(o) + 0.3 * pos(-a)],
+    // Pride / Aesthetic empowerment -> lavender-purple
+    [308, 0.32 * pos(o) + 0.25 * pos(d) + 0.15 * pos(p)],
+    // Love / Tenderness / Empathy -> soft rose-pink
+    [346, 0.5 * pos(ag) + 0.3 * pos(-d) + 0.2 * pos(p)],
     // Tension / High-arousal intensity -> crimson
-    [18, 0.85 * pos(-p) * pos(a)],
-    // Nostalgia / Quiet melancholy -> twilight blue-violet
-    [272, 0.75 * pos(-p) * pos(-a) + 0.25 * pos(-es)],
+    [14, 0.8 * pos(-p) * pos(a)],
+    // Nostalgia / Quiet melancholy -> twilight indigo-violet
+    [276, 0.65 * pos(-p) * pos(-a) + 0.25 * pos(-es)],
   ];
 
   let jonX = 0;
@@ -249,16 +262,28 @@ export function synthesizeHue(
   const jonauskaiteDeg =
     jonMag > 1e-6 ? normalizeHue((Math.atan2(jonY, jonX) * 180) / Math.PI) : 220;
 
-  // 3. Ou et al. (2004) Warm-Cool vector along 50° (warm) <-> 230° (cool)
-  const warmCool = clamp(ou.warmCool, -1, 1);
-  const [warmCos, warmSin] = degToUnitVec(50);
-  const ouX = warmCool * warmCos;
-  const ouY = warmCool * warmSin;
-  const ouWarmCoolDeg = warmCool >= 0 ? 50 : 230;
+  // 3. Hemisphere-gated Ou et al. (2004) Warm-Cool cosine modulation:
+  // CIELAB h_ab = 50°/230° maps to OKLCH ~44°/224°. Same hemisphere gets gentle polish (0.06);
+  // opposing hemisphere gets smooth cross-hemisphere steering (up to 0.16) to avoid point-attractor collapse.
+  const OU_WARM_POLE_OKLCH = 44;
+  const OU_COOL_POLE_OKLCH = 224;
+  const baseX = 0.52 * evtX + 0.28 * jonVecX;
+  const baseY = 0.52 * evtY + 0.28 * jonVecY;
+  const baseMag = Math.hypot(baseX, baseY);
+  const baseHue =
+    baseMag > 1e-6 ? normalizeHue((Math.atan2(baseY, baseX) * 180) / Math.PI) : 220;
 
-  // Weighted circular sum
-  const vx = 0.48 * evtX + 0.27 * jonVecX + 0.25 * ouX;
-  const vy = 0.48 * evtY + 0.27 * jonVecY + 0.25 * ouY;
+  const warmCool = clamp(ou.warmCool, -1, 1);
+  const baseWarmth = Math.cos(((baseHue - OU_WARM_POLE_OKLCH) * Math.PI) / 180);
+  const ouWeight =
+    warmCool * baseWarmth >= 0
+      ? 0.06
+      : 0.06 + 0.1 * Math.min(1, Math.abs(baseWarmth) + 0.25);
+
+  const [warmCos, warmSin] = degToUnitVec(OU_WARM_POLE_OKLCH);
+  const vx = baseX + ouWeight * warmCool * warmCos;
+  const vy = baseY + ouWeight * warmCool * warmSin;
+  const ouWarmCoolDeg = warmCool >= 0 ? OU_WARM_POLE_OKLCH : OU_COOL_POLE_OKLCH;
 
   // Deterministic fallback to 220° (universal cross-cultural blue baseline) if vectors cancel exactly
   const hueDeg =

@@ -29,70 +29,70 @@ interface HueFamilyNames {
   readonly luminous: readonly [string, string];
 }
 
-// 12 hue families × 3 lightness moods = 36 poetic Vietnamese names
+// 12 equal 30° OKLCH hue families × 3 lightness moods = 36 poetic Vietnamese names
 const HUE_NAME_TABLE: readonly HueFamilyNames[] = [
   {
-    maxHue: 25,
+    maxHue: 30,
     deep: ['Son Trầm Rượu Vang', 'Nhiệt huyết lắng sâu, điềm tĩnh mà bền bỉ'],
     balanced: ['San Hô Chạng Vạng', 'Ấm áp rõ nét, giàu sức sống nhưng không ồn ào'],
     luminous: ['Hồng Đào Sớm Mai', 'Dịu sáng, thân thiện và lan tỏa thiện cảm'],
   },
   {
-    maxHue: 48,
+    maxHue: 60,
     deep: ['Đất Nung Hoàng Hôn', 'Vững chãi, mộc mạc và giàu nội lực'],
     balanced: ['Hổ Phách Lửa Ấm', 'Gần gũi, nhiệt thành và tạo cảm giác tin cậy'],
     luminous: ['Mơ Chín Nắng Nhẹ', 'Nhẹ nhõm, cởi mở và đầy năng lượng tích cực'],
   },
   {
-    maxHue: 72,
+    maxHue: 90,
     deep: ['Gỗ Trầm Cà Phê', 'Điềm đạm, chắc chắn và thấu cảm chiều sâu'],
     balanced: ['Mật Ong Nắng Chiều', 'Ấm lòng, thực tế và mang lại cảm giác an trú'],
     luminous: ['Vàng Cát Bình Minh', 'Tươi sáng, khoáng đạt và dễ kết nối'],
   },
   {
-    maxHue: 105,
+    maxHue: 120,
     deep: ['Ô Liu Rêu Cổ', 'Kiên định, độc lập và không chạy theo số đông'],
     balanced: ['Lúa Chín Đồng Quê', 'Đủ đầy, hài hòa và sáng tỏ trong suy nghĩ'],
     luminous: ['Nắng Non Đầu Hạ', 'Lạc quan, nhanh nhạy và truyền cảm hứng'],
   },
   {
-    maxHue: 142,
+    maxHue: 150,
     deep: ['Lục Tùng Rừng Sâu', 'Tĩnh tại, tự chủ và có chiều sâu quan sát'],
     balanced: ['Mầm Non Sau Mưa', 'Tươi mới, cân bằng và linh hoạt thích nghi'],
     luminous: ['Lá Non Sương Sớm', 'Nhẹ nhàng, trong trẻo và giàu khả năng hồi phục'],
   },
   {
-    maxHue: 174,
+    maxHue: 180,
     deep: ['Rêu Đá Đêm Sương', 'Trầm ổn, kín đáo và bền sức trong tĩnh lặng'],
     balanced: ['Lục Trà Tĩnh Tâm', 'Cân bằng, điềm nhiên và mang lại sự dễ chịu'],
     luminous: ['Bạc Hà Gió Sớm', 'Thoáng đãng, dịu mắt và giàu sự khoan dung'],
   },
   {
-    maxHue: 204,
+    maxHue: 210,
     deep: ['Ngọc Lam Biển Thẳm', 'Sâu lắng, sắc sảo và giàu tư duy phân tích'],
     balanced: ['Suối Ngọc Thanh Lành', 'Mạch lạc, tự do và uyển chuyển trước thay đổi'],
     luminous: ['Thiên Thanh Sương Mai', 'Tươi mát, trong sáng và gợi mở trí tưởng tượng'],
   },
   {
-    maxHue: 236,
+    maxHue: 240,
     deep: ['Xanh Biếc Đêm Trường', 'Kỷ luật, sâu sắc và đáng tin cậy'],
     balanced: ['Lam Trời Quang Đãng', 'Bình thản, minh bạch và hướng tới sự rõ ràng'],
     luminous: ['Mây Xanh Gió Nhẹ', 'Thư thái, hiền hòa và rộng mở'],
   },
   {
-    maxHue: 266,
+    maxHue: 270,
     deep: ['Chàm Đáy Đại Dương', 'Nội tâm phong phú, kiên trì và giàu suy tư'],
     balanced: ['Chàm Hoàng Hôn', 'Trầm tĩnh, tinh tế và coi trọng giá trị cốt lõi'],
     luminous: ['Lam Sương Phố Sớm', 'Dịu êm, trầm lặng nhưng vẫn giữ độ sáng trong'],
   },
   {
-    maxHue: 298,
+    maxHue: 300,
     deep: ['Mực Tím Đêm Sao', 'Mộng mơ có chiều sâu, độc đáo và giàu trực giác'],
     balanced: ['Oải Hương Sương Mù', 'Tinh tế, nhạy cảm thẩm mỹ và giàu liên tưởng'],
     luminous: ['Tử Đinh Hương Nhạt', 'Bay bổng, mềm mại và dịu dàng với cảm xúc'],
   },
   {
-    maxHue: 332,
+    maxHue: 330,
     deep: ['Mận Chín Đêm Đông', 'Cá tính kín đáo, sâu sắc và có bản lĩnh riêng'],
     balanced: ['Thạch Anh Tím Hồng', 'Lãng mạn vừa đủ, sáng tạo và giàu đồng cảm'],
     luminous: ['Cánh Sen Sương Sớm', 'Thanh thoát, mềm dịu và cởi mở cảm xúc'],
@@ -113,8 +113,8 @@ function minAngleDiff(a: number, b: number): number {
 function pickPoeticName(color: OklchColor): readonly [string, string] {
   const h = normalizeHue(color.h);
   const family = HUE_NAME_TABLE.find((entry) => h < entry.maxHue) ?? HUE_NAME_TABLE[HUE_NAME_TABLE.length - 1];
-  if (color.l < 0.53) return family.deep;
-  if (color.l >= 0.64) return family.luminous;
+  if (color.l < 0.545) return family.deep;
+  if (color.l >= 0.638) return family.luminous;
   return family.balanced;
 }
 
@@ -148,7 +148,7 @@ function calibrateCoreOklch(
   selectedCards: readonly EvtCardMeta[],
 ): OklchColor {
   const { brightness, saturation } = psychometric.brightnessSaturation;
-  const { pleasure, arousal } = psychometric.targetPad;
+  const { pleasure, arousal, dominance } = psychometric.targetPad;
   const h = psychometric.hueDeg;
 
   const avgLightBias =
@@ -160,10 +160,15 @@ function calibrateCoreOklch(
       ? selectedCards.reduce((sum, c) => sum + (c.chromaBias ?? 0), 0) / selectedCards.length
       : 0;
 
-  // Wilms & Oberfeld (2018): On self-luminous displays, higher brightness + saturation jointly
-  // elevate physiological arousal (complementing Valdez & Mehrabian's 1994 Munsell paper model).
-  const luminousArousalLift = arousal > 0 && pleasure > 0 ? 0.03 * arousal * pleasure : 0;
-  let l = clamp(0.59 + 0.145 * brightness + avgLightBias + luminousArousalLift, 0.43, 0.74);
+  // Wilms & Oberfeld (2018): On self-luminous displays, positive bright+vivid arousal lifts
+  // perceived luminosity, while high-dominance negative-pleasure states deepen perceived tone.
+  const displayNudge =
+    arousal > 0 && pleasure > 0
+      ? 0.024 * arousal * pleasure
+      : pleasure < 0 && dominance > 0
+        ? -0.024 * Math.abs(pleasure) * dominance
+        : 0;
+  let l = clamp(0.59 + 0.16 * brightness + avgLightBias + displayNudge, 0.43, 0.74);
   let c = 0.128 + 0.052 * saturation + avgChromaBias;
 
   // Wilms & Oberfeld (2018): Pure Red (~29° in OKLCH) elicits higher physiological arousal at equal L/C.
@@ -221,9 +226,9 @@ function buildContextColors(core: OklchColor): { focus: OklchColor; rest: OklchC
 function describeTraitSummary(psychometric: PsychometricBreakdown, coreName: string): string {
   const { pleasure, arousal, dominance } = psychometric.targetPad;
   const warmth =
-    minAngleDiff(psychometric.hueDeg, 50) < 75
+    minAngleDiff(psychometric.hueDeg, 44) < 75
       ? 'nghiêng về dải ấm gần gũi'
-      : minAngleDiff(psychometric.hueDeg, 230) < 75
+      : minAngleDiff(psychometric.hueDeg, 224) < 75
         ? 'nghiêng về dải mát trong trẻo'
         : 'nằm ở giao điểm cân bằng giữa ấm và mát';
 

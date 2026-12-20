@@ -191,3 +191,112 @@ describe('Production Deployment Hardening (Cloudflare Workers)', () => {
     expect(html).toContain("connect-src 'none'");
   });
 });
+
+describe('Distribution Balance & Psychometric Calibration Regressions', () => {
+  function makeRng(seed: number) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randn(rng: () => number) {
+    let u = 0;
+    let v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  function runMonteCarlo(mode: 'centered' | 'gosling', samples: number) {
+    const rng = makeRng(20260401);
+    const ids = EVT_CATALOG.map((c) => c.id);
+    // Gosling, Rentfrow, & Swann (2003) TIPI population norms (N = 1,813)
+    const gMeans = [4.44, 8 - 5.23, 5.4, 8 - 4.83, 5.38, 8 - 4.44, 5.23, 8 - 5.4, 4.83, 8 - 5.38];
+    const gSds = [1.45, 1.11, 1.32, 1.42, 1.07, 1.45, 1.11, 1.32, 1.42, 1.07];
+    const sectorCounts = new Array<number>(12).fill(0);
+    const tierCounts = [0, 0, 0];
+    const colorCounts = new Array<number>(36).fill(0);
+
+    for (let i = 0; i < samples; i++) {
+      const tipi = Array.from({ length: 10 }, (_, k) => {
+        const mean = mode === 'centered' ? 4 : gMeans[k];
+        const sd = mode === 'centered' ? 1.25 : gSds[k];
+        return Math.round(clamp(mean + randn(rng) * sd, 1, 7));
+      }) as unknown as TipiAnswerTuple;
+
+      const ouSd = mode === 'centered' ? 0.45 : 0.48;
+      const ou: OuAxesInput = {
+        warmCool: clamp(randn(rng) * ouSd, -1, 1),
+        activePassive: clamp(randn(rng) * ouSd, -1, 1),
+        lightHeavy: clamp(randn(rng) * ouSd, -1, 1),
+        softHard: clamp(randn(rng) * ouSd, -1, 1),
+      };
+
+      const pool = [...ids];
+      const evtCards: EvtCardId[] = [];
+      for (let c = 0; c < 4; c++) {
+        evtCards.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+      }
+
+      const { l, h } = synthesizePersonalColor({ tipi, ou, evtCards }).coreColor.oklch;
+      const sec = Math.min(11, Math.floor(normalizeHue(h) / 30));
+      const tier = l < 0.545 ? 0 : l >= 0.638 ? 2 : 1;
+      sectorCounts[sec] += 1;
+      tierCounts[tier] += 1;
+      colorCounts[sec * 3 + tier] += 1;
+    }
+
+    const sectorPct = sectorCounts.map((c) => (c / samples) * 100);
+    const tierPct = tierCounts.map((c) => (c / samples) * 100);
+    const colorPct = colorCounts.map((c) => (c / samples) * 100);
+    return {
+      sectorPct,
+      tierPct,
+      maxMinSector: Math.max(...sectorPct) / Math.min(...sectorPct),
+      maxMinColor36: Math.max(...colorPct) / Math.min(...colorPct),
+    };
+  }
+
+  it('prevents Balanced tier collapse and Blue point-attractor skew on centered realistic users', () => {
+    const stats = runMonteCarlo('centered', 20000);
+    // Natural ~20/60/20 bell distribution across Deep / Balanced / Luminous
+    expect(stats.tierPct[0]).toBeGreaterThanOrEqual(16);
+    expect(stats.tierPct[1]).toBeGreaterThanOrEqual(50);
+    expect(stats.tierPct[1]).toBeLessThanOrEqual(68);
+    expect(stats.tierPct[2]).toBeGreaterThanOrEqual(15);
+
+    // Every 30° hue family remains healthy around 8.33%
+    for (const pct of stats.sectorPct) {
+      expect(pct).toBeGreaterThanOrEqual(6.0);
+      expect(pct).toBeLessThanOrEqual(11.5);
+    }
+    expect(stats.maxMinSector).toBeLessThan(1.7);
+    expect(stats.maxMinColor36).toBeLessThan(7.0);
+  });
+
+  it('preserves Deep tier viability and bounded 36-color ratio under Gosling (2003) population norms', () => {
+    const stats = runMonteCarlo('gosling', 20000);
+    expect(stats.tierPct[0]).toBeGreaterThanOrEqual(8.0);
+    expect(stats.maxMinSector).toBeLessThan(1.8);
+    expect(stats.maxMinColor36).toBeLessThan(10.0);
+  });
+
+  it('maps the heavy/hard live sample (#c1.4656766752.cka4.3619) to Deep and neutral input to exact Balanced center', () => {
+    const decoded = decodeShareHash('#c1.4656766752.cka4.3619')!;
+    const sampleRes = synthesizePersonalColor(decoded);
+    expect(sampleRes.coreColor.oklch.l).toBeLessThan(0.545);
+    expect(sampleRes.coreColor.nameVi).toBe('Rêu Đá Đêm Sương');
+
+    const neutralRes = synthesizePersonalColor({
+      tipi: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      ou: { warmCool: 0, activePassive: 0, lightHeavy: 0, softHard: 0 },
+      evtCards: [],
+    });
+    expect(neutralRes.coreColor.oklch.l).toBeCloseTo(0.59, 3);
+    expect(neutralRes.coreColor.oklch.h).toBeCloseTo(220, 3);
+  });
+});

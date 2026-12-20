@@ -117,7 +117,7 @@ describe('Circular Hue Synthesis & Edge Cases', () => {
       { warmCool: 0.2, activePassive: 0, lightHeavy: 0, softHard: 0 },
       { pleasure: 0.2, arousal: 0.2, dominance: 0 },
       { openness: 0, conscientiousness: 0, extraversion: 0, agreeableness: 0.3, emotionalStability: 0 },
-      ['plum_blossom', 'pomegranate'], // 342° and 18° -> circular mean is 0°!
+      ['plum_blossom', 'pomegranate'], // 344° and 16° -> circular mean is 0°!
     );
     expect(res.hueBreakdown.evtDeg).not.toBeNull();
     const evt = res.hueBreakdown.evtDeg!;

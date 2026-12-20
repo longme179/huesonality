@@ -109,9 +109,10 @@ describe('Zero-Data & Zero-Network Privacy Audit', () => {
     expect(html).toContain('http-equiv="Content-Security-Policy"');
     expect(html).toContain("connect-src 'none'");
     expect(html).toContain('property="og:image"');
-    expect(html).toContain('content="https://huesonality.longme.workers.dev/og-preview.png"');
+    expect(html).toContain('property="og:image:secure_url"');
+    expect(html).toContain('content="https://huesonality.longme.workers.dev/og-preview.jpg"');
     expect(html).toContain('name="twitter:card" content="summary_large_image"');
-    expect(existsSync(join(distDir, 'og-preview.png'))).toBe(true);
+    expect(existsSync(join(distDir, 'og-preview.jpg'))).toBe(true);
 
     // Strip only SVG xmlns and self-origin Open Graph / canonical metadata; zero third-party URLs allowed
     const htmlWithoutAllowedMeta = html

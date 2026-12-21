@@ -12,14 +12,14 @@ export interface StageBOuAxesProps {
 
 export function StageBOuAxes({ values, onChange, onBack, onNext }: StageBOuAxesProps) {
   return (
-    <section className="sk-stack sk-stack--lg sk-stage-enter" aria-label="Chặng B: Phản xạ cảm xúc trên 4 trục đối lập">
-      <ProgressSketch currentStage="B" caption="Chặng 2 / 3 · 4 trục cảm nhận (~30 giây)" />
+    <section className="sk-stack sk-stack--lg sk-stage-enter" aria-label="Chặng B: Cảm giác bạn thấy gần gũi lúc này">
+      <ProgressSketch currentStage="B" caption="Chặng 2 / 3 · 4 thanh trượt cảm giác (~30 giây)" />
 
       <header className="sk-stage-head">
-        <h2>Chặng B — Phản xạ cảm xúc &amp; Trạng thái</h2>
+        <h2>Chặng B — Cảm giác bạn thấy gần gũi lúc này</h2>
         <p className="sk-muted">
-          Không có đáp án đúng hay sai — hãy kéo nhẹ 4 thanh trượt theo cảm giác trực giác đang gần với bạn nhất
-          lúc này. Giao diện vẫn giữ nét mực đen trắng để không dẫn dắt thị giác.
+          Không có đúng hay sai — hãy kéo 4 thanh trượt theo cảm giác khiến bạn thấy thoải mái và đúng với mình nhất
+          ngay lúc này. Giao diện vẫn để đen trắng để mắt bạn không bị chi phối bởi màu sẵn.
         </p>
       </header>
 

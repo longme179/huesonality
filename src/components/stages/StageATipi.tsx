@@ -15,14 +15,14 @@ export function StageATipi({ answers, onChange, onBack, onNext }: StageATipiProp
   const secondHalf = TIPI_QUESTIONS.slice(5, 10);
 
   return (
-    <section className="sk-stack sk-stack--lg sk-stage-enter" aria-label="Chặng A: Khí chất và tính cách nền">
+    <section className="sk-stack sk-stack--lg sk-stage-enter" aria-label="Chặng A: Tính cách thường ngày">
       <ProgressSketch currentStage="A" caption="Chặng 1 / 3 · 10 câu hỏi (~1 phút)" />
 
       <header className="sk-stage-head">
-        <h2>Chặng A — Khí chất &amp; Tính cách nền</h2>
+        <h2>Chặng A — Tính cách thường ngày</h2>
         <p className="sk-muted">
-          Hãy tự soi chiếu theo thói quen thường ngày của bạn với mệnh đề:{' '}
-          <strong>“Mình thường thấy bản thân là người…”</strong> (thang 1 đến 7, mức 4 là trung lập).
+          Với mỗi mô tả dưới đây, hãy kéo thanh trượt theo mức độ giống với con người thường ngày của bạn (1 là hoàn
+          toàn khác, 4 là ở giữa, 7 là rất giống).
         </p>
       </header>
 
@@ -38,8 +38,8 @@ export function StageATipi({ answers, onChange, onBack, onNext }: StageATipiProp
               step={1}
               mode="likert"
               valueLabel={TIPI_SCALE_LABELS[answers[q.index] - 1]}
-              leftLabel="Hoàn toàn không đúng"
-              rightLabel="Hoàn toàn đúng"
+              leftLabel="Không giống mình"
+              rightLabel="Rất giống mình"
               onChange={(val) => onChange(q.index, val)}
               seed={`tipi-${q.index}`}
             />
@@ -59,8 +59,8 @@ export function StageATipi({ answers, onChange, onBack, onNext }: StageATipiProp
               step={1}
               mode="likert"
               valueLabel={TIPI_SCALE_LABELS[answers[q.index] - 1]}
-              leftLabel="Hoàn toàn không đúng"
-              rightLabel="Hoàn toàn đúng"
+              leftLabel="Không giống mình"
+              rightLabel="Rất giống mình"
               onChange={(val) => onChange(q.index, val)}
               seed={`tipi-${q.index}`}
             />

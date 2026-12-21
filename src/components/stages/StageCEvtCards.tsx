@@ -28,12 +28,12 @@ export function StageCEvtCards({ selected, onToggle, onBack, onSubmit }: StageCE
   };
 
   return (
-    <section className="sk-stack sk-stack--lg sk-stage-enter" aria-label="Chặng C: Liên tưởng sinh thái không màu">
+    <section className="sk-stack sk-stack--lg sk-stage-enter" aria-label="Chặng C: Chọn 4 hình ảnh bạn thấy dễ chịu nhất">
       <ProgressSketch currentStage="C" caption={`Chặng 3 / 3 · Đã chọn ${count} / ${EVT_REQUIRED_COUNT} hình`} />
 
       <header className="sk-stage-head">
         <div className="sk-stage-head__row">
-          <h2>Chặng C — Liên tưởng sinh thái không màu</h2>
+          <h2>Chặng C — Chọn 4 hình ảnh bạn thấy dễ chịu nhất</h2>
           <span
             className={`sk-counter-pill ${isFull ? 'sk-counter-pill--done' : ''}`}
             aria-live="polite"
@@ -42,13 +42,12 @@ export function StageCEvtCards({ selected, onToggle, onBack, onSubmit }: StageCE
           </span>
         </div>
         <p className="sk-muted">
-          Chọn đúng <strong>{EVT_REQUIRED_COUNT} hình vẽ</strong> mang lại cho bạn cảm giác dễ chịu, an tâm hoặc
-          gần gũi nhất. Tất cả được phác thảo bằng mực đen trắng để đo liên tưởng ngầm tự nhiên (Ecological Valence
-          Theory).
+          Nhìn qua 16 hình vẽ dưới đây và chọn đúng <strong>{EVT_REQUIRED_COUNT} hình</strong> khiến bạn thấy gần gũi,
+          dễ chịu hoặc có cảm tình nhất. Mọi hình đều vẽ đen trắng để bạn chọn hoàn toàn theo cảm giác tự nhiên.
         </p>
       </header>
 
-      <div className="evt-grid" role="group" aria-label="Chọn 4 hình vẽ sinh thái yêu thích nhất">
+      <div className="evt-grid" role="group" aria-label="Chọn 4 hình vẽ bạn thấy dễ chịu nhất">
         {EVT_DISPLAY_ORDER.map((id) => {
           const card = EVT_BY_ID[id];
           const isSelected = selected.includes(id);
@@ -86,7 +85,8 @@ export function StageCEvtCards({ selected, onToggle, onBack, onSubmit }: StageCE
 
       {isFull && (
         <p className="sk-muted" style={{ textAlign: 'center', fontSize: '0.88rem' }}>
-          Đã chọn đủ {EVT_REQUIRED_COUNT} hình — bạn có thể nhấn lại vào một hình đang chọn để đổi lựa chọn khác.
+          Đã chọn đủ {EVT_REQUIRED_COUNT} hình — bạn có thể bấm lại vào hình đã chọn để đổi, hoặc nhấn tiếp để xem màu
+          của mình.
         </p>
       )}
 
@@ -102,7 +102,7 @@ export function StageCEvtCards({ selected, onToggle, onBack, onSubmit }: StageCE
           onClick={handleRevealClick}
           seed="c-submit"
         >
-          {isFull ? 'Pha màu tâm lý của bạn →' : `Chọn thêm ${EVT_REQUIRED_COUNT - count} hình nữa`}
+          {isFull ? 'Xem màu của bạn →' : `Chọn thêm ${EVT_REQUIRED_COUNT - count} hình nữa`}
         </SketchButton>
       </div>
     </section>

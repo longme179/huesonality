@@ -4,9 +4,9 @@ export interface ProgressSketchProps {
 }
 
 const STAGES: readonly { readonly id: 'A' | 'B' | 'C'; readonly label: string }[] = [
-  { id: 'A', label: 'A. Khí chất' },
-  { id: 'B', label: 'B. Cảm nhận' },
-  { id: 'C', label: 'C. Sinh thái' },
+  { id: 'A', label: 'A. Tính cách' },
+  { id: 'B', label: 'B. Cảm giác' },
+  { id: 'C', label: 'C. Hình ảnh' },
 ] as const;
 
 export function ProgressSketch({ currentStage, caption }: ProgressSketchProps) {

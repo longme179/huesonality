@@ -70,7 +70,8 @@ export function SketchSlider({
     const positionLabel = () => {
       const el = valueRef.current;
       if (!el) return;
-      const containerW = size.width >= 40 ? size.width : (ref.current?.getBoundingClientRect().width ?? 0);
+      const liveW = ref.current?.getBoundingClientRect().width ?? 0;
+      const containerW = liveW >= 40 ? liveW : size.width;
       if (containerW < 40) return;
       const labelW = el.getBoundingClientRect().width || el.offsetWidth;
       const left = computeBoundedSliderLabelX(containerW, SLIDER_PAD_X, ratio, labelW);
@@ -79,6 +80,7 @@ export function SketchSlider({
     };
 
     positionLabel();
+    window.addEventListener('resize', positionLabel);
     let cancelled = false;
     if (typeof document !== 'undefined' && 'fonts' in document) {
       void document.fonts.ready.then(() => {
@@ -87,6 +89,7 @@ export function SketchSlider({
     }
     return () => {
       cancelled = true;
+      window.removeEventListener('resize', positionLabel);
     };
   }, [ref, size.width, ratio, valueLabel]);
 

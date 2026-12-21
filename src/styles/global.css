@@ -835,8 +835,24 @@ input {
     gap: 10px;
   }
 
+  .sk-progress__steps {
+    gap: 6px;
+  }
+
+  .sk-progress__step {
+    font-size: 0.78rem;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .sk-progress__dot {
+    width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+  }
+
   .sk-progress__dash {
-    width: 10px;
+    width: 8px;
   }
 }
 
